@@ -1,0 +1,50 @@
+import joblib
+import numpy as np
+import pandas as pd
+from tensorflow.keras.models import load_model
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from sklearn.metrics import classification_report
+
+model = load_model("cnn_model.h5")
+tokenizer = joblib.load("cnn_tokenizer.joblib")
+vuln_types = joblib.load("cnn_vuln_types.joblib")
+
+# 🔽 CHANGED HERE
+df = pd.read_csv("dataset_manifest_augmented.csv")
+
+y_true = []
+y_pred = []
+
+def predict(code):
+    seq = tokenizer.texts_to_sequences([code])
+    pad = pad_sequences(seq, maxlen=400)
+    pred = model.predict(pad)[0]
+    return (pred > 0.3).astype(int)
+
+print("\n--- CNN Vulnerability Detection Results ---\n")
+
+for _, row in df.iterrows():
+    try:
+        with open(row["file_path"], "r", encoding="utf-8", errors="ignore") as f:
+            code = f.read()
+
+        pred_vec = predict(code)
+
+        true_vec = [1 if v in row["label"].lower() else 0 for v in vuln_types]
+
+        y_true.append(true_vec)
+        y_pred.append(pred_vec)
+
+        detected = [vuln_types[i] for i, p in enumerate(pred_vec) if p == 1]
+
+        if not detected:
+            print(f"{row['file_path']} -> safe")
+        else:
+            for v in detected:
+                print(f"{row['file_path']} -> {v}")
+
+    except Exception as e:
+        print(f"Error in {row['file_path']}: {e}")
+
+print("\n--- CNN Classification Report ---\n")
+print(classification_report(np.array(y_true), np.array(y_pred), target_names=vuln_types))

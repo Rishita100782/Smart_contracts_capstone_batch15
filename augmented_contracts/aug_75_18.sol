@@ -1,0 +1,12 @@
+
+
+
+
+
+
+pragma  solidity  >=0.5.0;
+
+
+
+import  {IERC721Receiver}  from  "../token/ERC721/IERC721Receiver.sol";
+
